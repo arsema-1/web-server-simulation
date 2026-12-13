@@ -1,50 +1,20 @@
-"""
-main.py
--------
-Entry point for the web server simulation.
-
-Run this file to execute the full multi-scenario experiment:
-    python main.py
-
-What it does
-------------
-Runs three traffic scenarios (low / moderate / high), each repeated
-10 times with different random seeds. Prints per-run results for
-every scenario and a final comparison table of averaged metrics.
-
-To run a single verbose simulation instead (useful for debugging or
-inspecting individual request events), set RUN_EXPERIMENTS = False.
-"""
-
 import simpy
 import random
 
 from simulation.request_generator import generate_requests
 from simulation.metrics import Metrics
-from simulation.experiments import run_all_scenarios
+from simulation.experiments import run_all_scenarios, run_all_scenarios_with_records
 from simulation.grapher import plot_all
 
-# ---------------------------------------------------------------------------
-# Mode switch
-# ---------------------------------------------------------------------------
-# True  → run all three scenarios × 10 seeds each (the main experiment)
-# False → run one single verbose simulation (shows every request event)
 RUN_EXPERIMENTS = True
 
-# ---------------------------------------------------------------------------
-# Single-run parameters (used only when RUN_EXPERIMENTS = False)
-# ---------------------------------------------------------------------------
 RANDOM_SEED          = 42
-AVG_ARRIVAL_INTERVAL = 30       # seconds between requests (low traffic)
-AVG_SERVICE_TIME     = 10       # seconds to serve one request
-SIM_DURATION         = 3600     # 60 minutes
+AVG_ARRIVAL_INTERVAL = 30
+AVG_SERVICE_TIME     = 10
+SIM_DURATION         = 3600
 
 
-# ---------------------------------------------------------------------------
-# Single verbose run (kept from Stage 2 for reference and debugging)
-# ---------------------------------------------------------------------------
 def run_single_simulation():
-    """Run one simulation with full per-request output."""
     print("=" * 60)
     print("  Web Server Discrete-Event Simulation  (single run)")
     print("=" * 60)
@@ -77,12 +47,9 @@ def run_single_simulation():
     metrics.report()
 
 
-# ---------------------------------------------------------------------------
-# Entry point
-# ---------------------------------------------------------------------------
 if __name__ == "__main__":
     if RUN_EXPERIMENTS:
-        scenario_averages = run_all_scenarios()
+        scenario_averages = run_all_scenarios_with_records()
         plot_all(scenario_averages, results_dir="results")
     else:
         run_single_simulation()

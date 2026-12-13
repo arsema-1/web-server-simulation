@@ -28,6 +28,13 @@ def handle_request(env, request_id, server, avg_service_time, metrics, verbose=T
 
     metrics.record_completion(env.now)
 
+    metrics.record_request_detail(
+        request_id         = request_id,
+        arrival_time       = arrival_time,
+        service_start_time = service_start_time,
+        completion_time    = env.now,
+    )
+
     if verbose:
         print(f"[{env.now:8.2f}s] Request {request_id:>4} finished  (service: {service_time:.2f}s)")
 

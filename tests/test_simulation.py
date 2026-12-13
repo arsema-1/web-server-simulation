@@ -617,6 +617,102 @@ class TestT1TheoreticalLowTraffic:
 
 
 # ===========================================================================
+# V9 — Individual request records
+# ===========================================================================
+
+class TestV9RequestRecords:
+
+    @classmethod
+    def setup_class(cls):
+        random.seed(42)
+        env    = simpy.Environment()
+        cls.m  = Metrics(sim_duration=3600)
+        server = simpy.Resource(env, capacity=1)
+        env.process(generate_requests(env, server, 30, 10, cls.m, verbose=False))
+        env.run(until=3600)
+
+    def test_records_are_collected(self):
+        assert len(self.m.request_records) > 0, \
+            "No request records were collected."
+
+    def test_record_count_matches_completions(self):
+        assert len(self.m.request_records) == len(self.m.completion_times), (
+            f"Record count {len(self.m.request_records)} does not match "
+            f"completion count {len(self.m.completion_times)}."
+        )
+
+    def test_all_required_fields_present(self):
+        required = {
+            "request_id", "arrival_time", "service_start_time",
+            "completion_time", "waiting_time", "service_time", "response_time",
+        }
+        for rec in self.m.request_records:
+            missing = required - rec.keys()
+            assert not missing, f"Record missing fields: {missing}"
+
+    def test_waiting_plus_service_equals_response(self):
+        for rec in self.m.request_records:
+            expected = round(rec["waiting_time"] + rec["service_time"], 4)
+            assert abs(expected - rec["response_time"]) < 0.001, (
+                f"Request {rec['request_id']}: "
+                f"waiting({rec['waiting_time']}) + service({rec['service_time']}) "
+                f"= {expected} != response({rec['response_time']})"
+            )
+
+    def test_waiting_time_is_non_negative(self):
+        for rec in self.m.request_records:
+            assert rec["waiting_time"] >= 0, (
+                f"Request {rec['request_id']} has negative waiting time: "
+                f"{rec['waiting_time']}"
+            )
+
+    def test_service_time_is_positive(self):
+        for rec in self.m.request_records:
+            assert rec["service_time"] > 0, (
+                f"Request {rec['request_id']} has non-positive service time: "
+                f"{rec['service_time']}"
+            )
+
+    def test_times_are_chronologically_consistent(self):
+        for rec in self.m.request_records:
+            assert rec["arrival_time"] <= rec["service_start_time"] + 1e-9, (
+                f"Request {rec['request_id']}: service started before arrival."
+            )
+            assert rec["service_start_time"] <= rec["completion_time"] + 1e-9, (
+                f"Request {rec['request_id']}: completed before service started."
+            )
+
+    def test_request_ids_are_unique(self):
+        ids = [rec["request_id"] for rec in self.m.request_records]
+        assert len(ids) == len(set(ids)), "Duplicate request IDs found."
+
+    def test_csv_file_exists_after_main_run(self):
+        csv_path = os.path.join(
+            os.path.dirname(__file__), "..", "results", "request_details.csv"
+        )
+        if not os.path.isfile(csv_path):
+            pytest.skip("request_details.csv not found — run 'python main.py' first.")
+        assert os.path.getsize(csv_path) > 0, "request_details.csv is empty."
+
+    def test_csv_has_correct_columns(self):
+        import csv as csv_module
+        csv_path = os.path.join(
+            os.path.dirname(__file__), "..", "results", "request_details.csv"
+        )
+        if not os.path.isfile(csv_path):
+            pytest.skip("request_details.csv not found — run 'python main.py' first.")
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            reader = csv_module.DictReader(f)
+            headers = reader.fieldnames
+        expected = {
+            "scenario", "replication", "request_id",
+            "arrival_time", "service_start_time", "completion_time",
+            "waiting_time", "service_time", "response_time",
+        }
+        assert expected.issubset(set(headers)), (
+            f"CSV is missing columns: {expected - set(headers)}"
+        )
+# ===========================================================================
 # T2 — M/M/1 theoretical validation (moderate traffic, ρ = 0.67)
 # ===========================================================================
 

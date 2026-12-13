@@ -6,6 +6,7 @@ class Metrics:
         self.service_start    = []
         self.completion_times = []
         self._queue_history   = []
+        self.request_records  = []
 
     def record_arrival(self, now, queue_length):
         self.arrival_times.append(now)
@@ -17,6 +18,21 @@ class Metrics:
 
     def record_completion(self, now):
         self.completion_times.append(now)
+
+    def record_request_detail(self, request_id, arrival_time,
+                              service_start_time, completion_time):
+        waiting_time  = service_start_time - arrival_time
+        service_time  = completion_time    - service_start_time
+        response_time = completion_time    - arrival_time
+        self.request_records.append({
+            "request_id":           request_id,
+            "arrival_time":         round(arrival_time,         4),
+            "service_start_time":   round(service_start_time,   4),
+            "completion_time":      round(completion_time,      4),
+            "waiting_time":         round(waiting_time,         4),
+            "service_time":         round(service_time,         4),
+            "response_time":        round(response_time,        4),
+        })
 
     def _avg_waiting_time(self):
         n = len(self.service_start)
