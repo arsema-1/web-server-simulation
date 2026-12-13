@@ -1,0 +1,4 @@
+scenario,arrival_rate_per_min,iat_count,iat_mean_s,iat_median_s,iat_std_s,iat_min_s,iat_max_s,iat_theoretical_mean_s,iat_mean_error_pct,st_count,st_mean_s,st_median_s,st_std_s,st_min_s,st_max_s,st_theoretical_mean_s,st_mean_error_pct
+Low traffic,2,500,32.1366,22.2934,34.1353,0.0122,278.7558,30.0,7.12,500,10.3889,7.4841,10.4174,0.0556,77.5736,10.0,3.89
+Moderate traffic,4,500,14.5905,10.5,14.231,0.0426,117.176,15.0,2.73,500,9.8221,7.1119,9.7763,0.0348,58.6812,10.0,1.78
+High traffic,7,500,8.8401,5.8169,9.5627,0.0059,78.9075,8.5714,3.13,500,10.4574,6.9624,10.8827,0.0068,78.3852,10.0,4.57
