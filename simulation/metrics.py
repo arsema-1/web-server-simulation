@@ -1,7 +1,8 @@
 class Metrics:
 
-    def __init__(self, sim_duration):
+    def __init__(self, sim_duration, num_servers=1):
         self.sim_duration = sim_duration
+        self.num_servers  = num_servers
         self.arrival_times    = []
         self.service_start    = []
         self.completion_times = []
@@ -35,6 +36,8 @@ class Metrics:
         })
 
     def _avg_waiting_time(self):
+        if self.request_records:
+            return sum(r["waiting_time"] for r in self.request_records) / len(self.request_records)
         n = len(self.service_start)
         if n == 0:
             return 0.0
@@ -45,6 +48,8 @@ class Metrics:
         return total_wait / n
 
     def _avg_response_time(self):
+        if self.request_records:
+            return sum(r["response_time"] for r in self.request_records) / len(self.request_records)
         n = len(self.completion_times)
         if n == 0:
             return 0.0
@@ -60,14 +65,18 @@ class Metrics:
         return completed / duration_minutes
 
     def _server_utilization(self):
-        n = len(self.completion_times)
-        if n == 0:
-            return 0.0
-        total_busy = sum(
-            self.completion_times[i] - self.service_start[i]
-            for i in range(n)
-        )
-        return (total_busy / self.sim_duration) * 100.0
+        if self.request_records:
+            total_busy = sum(r["service_time"] for r in self.request_records)
+        else:
+            n = len(self.completion_times)
+            if n == 0:
+                return 0.0
+            total_busy = sum(
+                self.completion_times[i] - self.service_start[i]
+                for i in range(n)
+            )
+        total_capacity = self.sim_duration * self.num_servers
+        return (total_busy / total_capacity) * 100.0
 
     def _avg_queue_length(self):
         if not self._queue_history:

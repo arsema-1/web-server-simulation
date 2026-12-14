@@ -3,8 +3,10 @@ import random
 
 from simulation.request_generator import generate_requests
 from simulation.metrics import Metrics
-from simulation.experiments import run_all_scenarios, run_all_scenarios_with_records
-from simulation.grapher import plot_all
+from simulation.experiments import (
+    run_all_scenarios, run_all_scenarios_with_records, run_capacity_experiment,
+)
+from simulation.grapher import plot_all, plot_capacity_comparison
 
 RUN_EXPERIMENTS = True
 
@@ -51,5 +53,8 @@ if __name__ == "__main__":
     if RUN_EXPERIMENTS:
         scenario_averages = run_all_scenarios_with_records()
         plot_all(scenario_averages, results_dir="results")
+
+        capacity_results = run_capacity_experiment()
+        plot_capacity_comparison(capacity_results, results_dir="results")
     else:
         run_single_simulation()

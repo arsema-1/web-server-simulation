@@ -155,6 +155,78 @@ def plot_avg_queue_length(scenario_averages, results_dir):
     )
 
 
+def plot_capacity_comparison(capacity_results, results_dir="results"):
+    """
+    Four-panel comparison of server capacities under constant high traffic.
+
+    capacity_results is the list returned by
+    simulation.experiments.run_capacity_experiment().
+    """
+    labels = [f"{r['num_servers']}\nserver" + ("" if r["num_servers"] == 1 else "s")
+              for r in capacity_results]
+    x_positions = range(len(capacity_results))
+
+    panels = [
+        ("avg_waiting_time", "Average Waiting Time (s)",
+         "Average Waiting Time", "{:.2f}", False),
+        ("avg_response_time", "Average Response Time (s)",
+         "Average Response Time", "{:.2f}", False),
+        ("throughput", "Throughput (requests / minute)",
+         "Throughput", "{:.2f}", False),
+        ("server_utilization", "Server Utilization (%)",
+         "Server Utilization", "{:.2f}", True),
+    ]
+
+    fig, axes = plt.subplots(2, 2, figsize=(11, 7.5))
+    fig.suptitle(
+        "Effect of Server Capacity under High Traffic (7 requests/min)",
+        fontsize=14, fontweight="bold", y=1.00
+    )
+
+    for ax, (key, ylabel, title, fmt, is_percent) in zip(axes.flat, panels):
+        values = [r[key] for r in capacity_results]
+        bars = ax.bar(x_positions, values, color=BAR_COLORS[:len(values)],
+                      width=0.55, edgecolor="white", linewidth=0.8)
+
+        for bar, val in zip(bars, values):
+            offset = max(values) * 0.02 if max(values) > 0 else 0.5
+            ax.text(bar.get_x() + bar.get_width() / 2,
+                    bar.get_height() + offset,
+                    fmt.format(val), ha="center", va="bottom",
+                    fontsize=9, fontweight="bold")
+
+        if key == "avg_waiting_time":
+            ax.axhline(y=30, color="red", linestyle="--", linewidth=1.2,
+                       label="SLA target: 30 s")
+            ax.legend(fontsize=8, loc="upper right")
+
+        ax.set_title(title, fontsize=11, fontweight="bold")
+        ax.set_ylabel(ylabel, fontsize=9)
+        ax.set_xlabel("Number of servers", fontsize=9)
+        ax.set_xticks(list(x_positions))
+        ax.set_xticklabels(labels, fontsize=9)
+        ax.tick_params(axis="y", labelsize=8)
+        ax.set_ylim(0, (115 if is_percent else max(values) * 1.30) if max(values) else 1)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.yaxis.grid(True, linestyle="--", alpha=0.5)
+        ax.set_axisbelow(True)
+
+    fig.text(
+        0.5, -0.01,
+        "Average of 10 runs per configuration  |  Common random seeds  |  "
+        "Service time: 10 s  |  Simulation: 60 min",
+        ha="center", fontsize=8, color="gray"
+    )
+
+    plt.tight_layout()
+    filepath = os.path.join(results_dir, "capacity_comparison.png")
+    fig.savefig(filepath, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+    print(f"  Saved: {filepath}")
+
+
 def plot_all(scenario_averages, results_dir="results"):
     print("\n" + "=" * 62)
     print("  GENERATING GRAPHS")
