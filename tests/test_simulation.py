@@ -515,6 +515,7 @@ class TestV8GraphFiles:
         "throughput.png",
         "server_utilization.png",
         "avg_queue_length.png",
+        "capacity_comparison.png",
     ]
 
     def test_all_graph_files_exist(self):
