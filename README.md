@@ -12,7 +12,7 @@ This repository contains the complete mini-project deliverables for the course
 - a fully functional simulation model;
 - reproducible experiments with CSV outputs, confidence intervals and charts;
 - a 52-test automated verification suite;
-- a formatted Word report (42 pages, 13 figures, 18 tables);
+- a formatted report (PDF, 43 pages, 13 figures, 18 tables);
 - this user manual.
 
 **Group members:** ANASIMOS DERBE (ETS0151/15), ARSEMA TEFERA (ETS0160/15),
@@ -136,7 +136,7 @@ web-server-simulation/
 ├── results/                     # Generated CSVs and charts
 └── report/
     ├── REPORT.md                # Report source
-    ├── Web_Server_Simulation_Report.docx
+    ├── Group 6 Web Server Simulation Report.pdf
     └── figures/                 # Report figures
 ```
 
@@ -298,8 +298,9 @@ Open the DOCX in Microsoft Word and allow field updates if prompted. If the TOC
 does not refresh automatically, right-click it and choose **Update Field →
 Update entire table**.
 
-The report is approximately 42 pages and contains 13 figures and 18 tables. Page
-counts can vary slightly between Word versions and installed fonts.
+The final PDF is 43 pages and contains 13 figures and 18 tables. Rebuilt Word
+files may paginate slightly differently depending on the Word version and
+installed fonts.
 
 ### Rebuilding the report figures
 
@@ -357,13 +358,15 @@ injected timestamps before it is used in a random simulation.
 
 | Deliverable | Location |
 |---|---|
-| Mini-project report (Word) | `report/Web_Server_Simulation_Report.docx` |
+| Mini-project report (PDF) | `report/Group 6 Web Server Simulation Report.pdf` |
 | Report source (Markdown) | `report/REPORT.md` |
 | Simulation model | `simulation/` |
 | Experiment driver | `main.py` |
 | Automated tests | `tests/` |
 | Result data and charts | `results/` and `analysis/` |
 | User manual | `README.md` (this file) |
+
+`python build_report.py` can regenerate an editable DOCX version of the report.
 
 ---
 
