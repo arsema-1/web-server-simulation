@@ -1,7 +1,5 @@
 import csv
-import math
 import os
-import statistics
 import simpy
 import random
 
@@ -14,29 +12,20 @@ SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 AVG_SERVICE_TIME = 10
 SIM_DURATION     = 3600
 
-# Two-tailed 95% confidence-interval multiplier for n = 10 samples.
-# t(0.975, df = 9) = 2.262
-T_CRITICAL_95_DF9 = 2.262
-
 SCENARIOS = [
     ("Low traffic    (2 req/min)",   30.0),
     ("Moderate traffic (4 req/min)", 15.0),
     ("High traffic   (7 req/min)",   60 / 7),
 ]
 
-# Capacity experiment: hold the overloaded traffic rate constant and vary
-# the number of identical servers.  This isolates the effect of capacity.
-CAPACITY_TRAFFIC_INTERVAL = 60 / 7          # 7 requests / minute
-CAPACITY_LEVELS = [1, 2, 3, 4]
-
 
 def run_one_scenario(avg_arrival_interval, avg_service_time, sim_duration, seed,
-                     return_records=False, num_servers=1):
+                     return_records=False):
     random.seed(seed)
 
     env     = simpy.Environment()
-    metrics = Metrics(sim_duration=sim_duration, num_servers=num_servers)
-    server  = simpy.Resource(env, capacity=num_servers)
+    metrics = Metrics(sim_duration=sim_duration)
+    server  = simpy.Resource(env, capacity=1)
 
     env.process(
         generate_requests(env, server, avg_arrival_interval, avg_service_time, metrics, verbose=False)
@@ -47,38 +36,6 @@ def run_one_scenario(avg_arrival_interval, avg_service_time, sim_duration, seed,
     if return_records:
         return metrics.get_results(), metrics.request_records
     return metrics.get_results()
-
-
-def _summarize(runs):
-    """
-    Return the mean, sample standard deviation and 95% confidence-interval
-    half-width for every numeric metric in a list of run-result dictionaries.
-    """
-    keys = runs[0].keys()
-    summary = {}
-    for key in keys:
-        values = [r[key] for r in runs]
-        mean = statistics.mean(values)
-        sd = statistics.stdev(values) if len(values) > 1 else 0.0
-        half_width = T_CRITICAL_95_DF9 * sd / math.sqrt(len(values))
-        summary[key] = {
-            "mean": mean,
-            "sd": sd,
-            "ci95": half_width,
-        }
-    return summary
-
-
-def _write_run_csv(path, scenario, runs):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    fieldnames = ["scenario", "replication"] + list(runs[0].keys())
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for i, r in enumerate(runs, start=1):
-            row = {"scenario": scenario, "replication": i}
-            row.update(r)
-            writer.writerow(row)
 
 
 def run_scenario_set(label, avg_arrival_interval):
@@ -159,10 +116,6 @@ def run_all_scenarios():
 
 
 RECORDS_CSV = os.path.join("results", "request_details.csv")
-SCENARIO_RUNS_CSV = os.path.join("results", "scenario_runs.csv")
-SCENARIO_SUMMARY_CSV = os.path.join("results", "scenario_summary.csv")
-CAPACITY_RUNS_CSV = os.path.join("results", "capacity_runs.csv")
-CAPACITY_SUMMARY_CSV = os.path.join("results", "capacity_summary.csv")
 SAMPLE_SIZE = 10
 
 
@@ -201,7 +154,6 @@ def run_all_scenarios_with_records():
 
     scenario_averages = []
     all_records       = []
-    all_scenario_runs = []
 
     for label, avg_interval in SCENARIOS:
         print(f"\n{'=' * 62}")
@@ -252,7 +204,6 @@ def run_all_scenarios_with_records():
         _print_sample_table(label, sample_replication, sample_records)
 
         scenario_averages.append((label, averages))
-        all_scenario_runs.append((label, all_run_results))
 
     print("\n\n" + "=" * 62)
     print("  COMPARISON TABLE  (averages across 10 runs)")
@@ -284,127 +235,4 @@ def run_all_scenarios_with_records():
     print(f"\n  Request details CSV saved to: {os.path.abspath(RECORDS_CSV)}")
     print(f"  Total individual request records: {len(all_records)}")
 
-    _write_scenario_summaries(all_scenario_runs)
-
     return scenario_averages
-
-
-def _write_scenario_summaries(all_scenario_runs):
-    """Write run-level and summary (mean, SD, 95% CI) CSVs."""
-    os.makedirs("results", exist_ok=True)
-
-    with open(SCENARIO_RUNS_CSV, "w", newline="", encoding="utf-8") as f:
-        fieldnames = ["scenario", "replication"] + list(all_scenario_runs[0][1][0].keys())
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for label, runs in all_scenario_runs:
-            for i, r in enumerate(runs, start=1):
-                row = {"scenario": label, "replication": i}
-                row.update(r)
-                writer.writerow(row)
-
-    with open(SCENARIO_SUMMARY_CSV, "w", newline="", encoding="utf-8") as f:
-        fieldnames = ["scenario", "metric", "mean", "sd", "ci95_half_width"]
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for label, runs in all_scenario_runs:
-            summary = _summarize(runs)
-            for metric, stats in summary.items():
-                writer.writerow({
-                    "scenario": label,
-                    "metric": metric,
-                    "mean": round(stats["mean"], 6),
-                    "sd": round(stats["sd"], 6),
-                    "ci95_half_width": round(stats["ci95"], 6),
-                })
-
-    print(f"  Scenario run data saved to: {os.path.abspath(SCENARIO_RUNS_CSV)}")
-    print(f"  Scenario summary saved to:  {os.path.abspath(SCENARIO_SUMMARY_CSV)}")
-
-
-def run_capacity_experiment():
-    """
-    Hold the high-traffic arrival rate (7 req/min) constant and vary the
-    number of identical servers from 1 to 4.
-
-    For every capacity level the same 10 random seeds are used.  Because the
-    seeds are common across configurations, differences between capacity
-    levels are not caused by different random streams (common random numbers).
-    """
-    print("\n\n" + "=" * 62)
-    print("  CAPACITY EXPERIMENT — HIGH TRAFFIC (7 req/min)")
-    print(f"  Service time : {AVG_SERVICE_TIME}s (exponential)")
-    print(f"  Duration     : {SIM_DURATION}s | Runs per level: {NUM_RUNS}")
-    print("=" * 62)
-    print(f"  {'Servers':>7}  {'Wait(s)':>9}  {'Resp(s)':>9}  {'Util%':>7}  "
-          f"{'Queue':>9}  {'Completed':>10}  {'Unfinished':>10}")
-    print(f"  {'-'*7}  {'-'*9}  {'-'*9}  {'-'*7}  {'-'*9}  {'-'*10}  {'-'*10}")
-
-    capacity_results = []
-    all_capacity_runs = []
-
-    for num_servers in CAPACITY_LEVELS:
-        runs = []
-        for seed in SEEDS:
-            r = run_one_scenario(
-                CAPACITY_TRAFFIC_INTERVAL, AVG_SERVICE_TIME, SIM_DURATION, seed,
-                num_servers=num_servers,
-            )
-            runs.append(r)
-
-        summary = _summarize(runs)
-        averages = {key: stats["mean"] for key, stats in summary.items()}
-
-        print(f"  {num_servers:>7}  {averages['avg_waiting_time']:>9.2f}  "
-              f"{averages['avg_response_time']:>9.2f}  "
-              f"{averages['server_utilization']:>7.2f}  "
-              f"{averages['avg_queue_length']:>9.4f}  "
-              f"{averages['completed']:>10.1f}  "
-              f"{averages['unfinished']:>10.1f}")
-
-        result = {
-            "num_servers": num_servers,
-            "label": f"{num_servers} server" + ("" if num_servers == 1 else "s"),
-            **averages,
-            "ci95_waiting": summary["avg_waiting_time"]["ci95"],
-            "ci95_response": summary["avg_response_time"]["ci95"],
-        }
-        capacity_results.append(result)
-        all_capacity_runs.append((result["label"], runs))
-
-    _write_capacity_csvs(all_capacity_runs)
-    print("=" * 62)
-
-    return capacity_results
-
-
-def _write_capacity_csvs(all_capacity_runs):
-    os.makedirs("results", exist_ok=True)
-
-    with open(CAPACITY_RUNS_CSV, "w", newline="", encoding="utf-8") as f:
-        fieldnames = ["configuration", "replication"] + list(all_capacity_runs[0][1][0].keys())
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for label, runs in all_capacity_runs:
-            for i, r in enumerate(runs, start=1):
-                row = {"configuration": label, "replication": i}
-                row.update(r)
-                writer.writerow(row)
-
-    with open(CAPACITY_SUMMARY_CSV, "w", newline="", encoding="utf-8") as f:
-        fieldnames = ["configuration", "metric", "mean", "sd", "ci95_half_width"]
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for label, runs in all_capacity_runs:
-            summary = _summarize(runs)
-            for metric, stats in summary.items():
-                writer.writerow({
-                    "configuration": label,
-                    "metric": metric,
-                    "mean": round(stats["mean"], 6),
-                    "sd": round(stats["sd"], 6),
-                    "ci95_half_width": round(stats["ci95"], 6),
-                })
-
-    print(f"\n  Capacity run data saved to: {os.path.abspath(CAPACITY_RUNS_CSV)}")
-    print(f"  Capacity summary saved to:  {os.path.abspath(CAPACITY_SUMMARY_CSV)}")
